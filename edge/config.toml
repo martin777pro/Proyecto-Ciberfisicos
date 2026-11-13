@@ -1,0 +1,21 @@
+# Configuración del programa en la Raspberry Pi
+
+[database]
+path = "data/cps.db"
+
+[dht11]
+enabled  = true
+period_s = 2.0
+
+# Sensores que por ahora solo están en simulación (se montan en la Entrega 2)
+[hcsr04]
+enabled  = true
+period_s = 0.1
+
+[pot_i2c]
+enabled  = true
+period_s = 0.1
+
+[cur_spi]
+enabled  = true
+period_s = 0.1

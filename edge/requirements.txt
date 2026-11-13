@@ -1,0 +1,3 @@
+# Solo se usa la biblioteca estándar de Python (3.11 o superior).
+# Con Python 3.9/3.10 hace falta tomli para leer config.toml:
+tomli>=2.0; python_version < "3.11"
