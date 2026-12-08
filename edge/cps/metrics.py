@@ -65,8 +65,7 @@ def fault_kpis(con: sqlite3.Connection, t0_ns: int, t1_ns: int, det_window_s: fl
         f["detectada"] = first is not None
         f["latencia_s"] = first[0] - f["t_iny"] if first else math.nan
         f["canal"] = first[2] if first else "-"
-        # RT: cuando se despeja el mismo canal que alarmó, antes de la siguiente falla.
-        # Si se despejó antes de retirar la falla, se deja RT = 0 con una nota.
+        # RT: hasta que se despeja el mismo canal; 0 si se despejó antes de retirar la falla
         f["RT_s"], f["nota"] = math.nan, ""
         if first and f["t_clear"] is not None:
             own = [r for r in recov if r[2] == first[2] and first[0] <= r[0] < t_next]
@@ -83,6 +82,17 @@ def fault_kpis(con: sqlite3.Connection, t0_ns: int, t1_ns: int, det_window_s: fl
     n_det = sum(1 for f in faults if f["detectada"])
     return {"fallas": faults, "recall_pct": 100.0 * n_det / len(faults) if faults else math.nan,
             "FP": len(fp), "falsas": fp, "horas_normales": normal_h, "FAR_h": len(fp) / normal_h}
+
+
+# tramos = [(utc_ini, utc_fin)] que no cuentan como operación normal
+def far_normal(con: sqlite3.Connection, tramos=()) -> tuple[int, int, float]:
+    def mono(u):
+        return con.execute("SELECT ts_mono_ns FROM readings WHERE ts_utc >= ? ORDER BY id LIMIT 1", (u,)).fetchone()[0]
+    t0, t1 = con.execute("SELECT MIN(ts_mono_ns), MAX(ts_mono_ns) FROM readings").fetchone()
+    fuera = [(mono(a), mono(b)) for a, b in tramos]
+    al = [t for (t,) in con.execute("SELECT ts_mono_ns FROM events WHERE kind IN ('alarm','no_data')")]
+    dentro = sum(any(a <= t <= b for a, b in fuera) for t in al)
+    return len(al) - dentro, dentro, (t1 - t0 - sum(b - a for a, b in fuera)) / 3.6e12
 
 
 def print_report(db_path: str, t0_ns: int | None = None, t1_ns: int | None = None) -> None:

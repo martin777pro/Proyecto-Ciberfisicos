@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import sqlite3
+import statistics
 import sys
 import time
 from datetime import datetime
@@ -20,12 +21,12 @@ from cps.sensors.simulated import PLANT
 
 # (caso, falla, descripción, duración [s], espera después [s], sincronización con el barrido)
 CASES = [
-    ("CP2", "bloqueo", "F1 bloqueo del servo durante un movimiento", 6, 10, "after_edge"),
-    ("CP3", "desacople", "F2 desacople del potenciómetro (eje gira, pot. fijo)", 6, 10, "before_edge"),
-    ("CP4", "obstruccion", "F3 obstrucción del HC-SR04 (objeto a 8 cm)", 6, 10, None),
-    ("CP5", "calor", "F4 perturbación térmica (+0,5 °C/s)", 30, 40, None),
-    ("CP6", "desconexion", "F5 desconexión del DHT11", 10, 10, None),
-    ("CP7", "desalineacion", "F3b desalineación del HC-SR04 (eco a 250 cm, fuera de rango)", 4, 8, None),
+    ("CP2", "bloqueo", "F1 bloqueo de la paleta durante un movimiento", 6, 10, "after_edge"),
+    ("CP3", "obstruccion", "F3 obstrucción del HC-SR04 (objeto a 8 cm)", 6, 10, None),
+    ("CP4", "calor", "F4 perturbación térmica (+0,5 °C/s)", 30, 40, None),
+    ("CP5", "desconexion", "F5 desconexión del DHT11", 10, 10, None),
+    ("CP6", "desalineacion", "F3b desalineación del HC-SR04 (eco a 250 cm, fuera de rango)", 4, 8, None),
+    ("CP7", "fdi", "Ataque FDI: distancia falsa plausible (promedio del barrido)", 10, 10, None),
 ]
 
 TRANSITIONS = [
@@ -57,10 +58,14 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--out", default=str(ROOT.parent / "docs" / "evidencia" / "pruebas_simulacion.md"))
+    ap.add_argument("--db", default=str(ROOT.parent / "data" / "pruebas_sim.db"))
+    ap.add_argument("--repeticiones", type=int, default=1, help="veces que se repite la serie CP2-CP7")
+    ap.add_argument("--normal-inicial", type=float, default=30, help="segundos de CP1 al inicio")
+    ap.add_argument("--normal-final", type=float, default=60, help="segundos de CP1 al final")
     args = ap.parse_args()
     scale = 0.5 if args.quick else 1.0
 
-    db_path = ROOT.parent / "data" / "pruebas_sim.db"
+    db_path = Path(args.db)
     for suffix in ("", "-wal", "-shm"):
         Path(str(db_path) + suffix).unlink(missing_ok=True)
     db = Database(db_path)
@@ -69,26 +74,28 @@ def main() -> int:
 
     t_session0 = time.monotonic_ns()
     pipe.start("simulado (run_tests)")
-    print("CP1 operación normal: calibración y régimen (30 s)")
-    time.sleep(30)
-    for cp, fault, desc, hold, settle, align in CASES:
-        wait_phase(align)
-        print(f"{cp}: inyecto {desc}")
-        db.insert_event("fault_injected", "run_tests", f"{cp} {desc}")
-        PLANT.inject(fault)
-        time.sleep(hold if fault == "calor" else hold * scale)
-        PLANT.clear(fault)
-        db.insert_event("fault_cleared", "run_tests", f"{cp} fin")
-        time.sleep(settle * scale if fault != "calor" else settle)
+    print(f"CP1 operación normal: calibración y régimen ({args.normal_inicial:.0f} s)")
+    time.sleep(args.normal_inicial)
+    for rep in range(1, args.repeticiones + 1):
+        for cp, fault, desc, hold, settle, align in CASES:
+            wait_phase(align)
+            tag = cp if args.repeticiones == 1 else f"{cp}.{rep}"
+            print(f"{tag}: inyecto {desc}")
+            db.insert_event("fault_injected", "run_tests", f"{tag} {desc}")
+            PLANT.inject(fault)
+            time.sleep(hold if fault == "calor" else hold * scale)
+            PLANT.clear(fault)
+            db.insert_event("fault_cleared", "run_tests", f"{tag} fin")
+            time.sleep(settle * scale if fault != "calor" else settle)
     # CP8: un pulso de una sola muestra no es falla. Debe pasar a SOSPECHA y volver a NORMAL sin alarmar.
-    print("CP8: pulso breve de corriente (no debe alarmar)")
+    print("CP8: pulso breve en la temperatura del nodo (no debe alarmar)")
     cp8_t0 = time.monotonic_ns()
-    db.insert_event("note", "run_tests", "CP8 pulso breve de corriente (+110 mA, 1 muestra)")
+    db.insert_event("note", "run_tests", "CP8 pulso breve en la temperatura del nodo (+8 °C, 1 muestra)")
     PLANT.pulse_samples = 1
     time.sleep(4)
     cp8_t1 = time.monotonic_ns()
     t_norm0 = time.monotonic_ns()
-    normal_s = 60 * scale
+    normal_s = args.normal_final * scale
     print(f"CP1 operación normal final ({normal_s:.0f} s)")
     time.sleep(normal_s)
     t_end = time.monotonic_ns()
@@ -99,7 +106,7 @@ def main() -> int:
     con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
     acq = acquisition_kpis(con, t_norm0, t_end)
     fk = fault_kpis(con, t_session0, t_end)
-    cost = con.execute("SELECT detail FROM events WHERE kind='metric'").fetchone()
+    cost = con.execute("SELECT detail FROM events WHERE kind='metric' AND source='detector' ORDER BY id DESC").fetchone()
     cp8_alarms = con.execute("SELECT COUNT(*) FROM events WHERE kind IN ('alarm','no_data') AND ts_mono_ns "
                              "BETWEEN ? AND ?", (cp8_t0, cp8_t1)).fetchone()[0]
     con.close()
@@ -119,14 +126,27 @@ def main() -> int:
         L.append(f"| {f['detalle'].split()[0]} | {' '.join(f['detalle'].split()[1:])} | "
                  f"{'sí' if f['detectada'] else 'NO'} | {f['latencia_s']:.2f} | {f['RT_s']:.2f}"
                  f"{' (' + f['nota'] + ')' if f['nota'] else ''} | `{f['canal']}` |")
-    cp8_ok = cp8_alarms == 0 and covered_has(coverage, (SOSPECHA, NORMAL), "cur_spi.current_ma")
-    L.append(f"| CP8 | Pulso breve de corriente (+110 mA, 1 muestra): **no** es falla | "
+    cp8_ok = cp8_alarms == 0 and covered_has(coverage, (SOSPECHA, NORMAL), "nodo_spi.temp_nodo_c")
+    L.append(f"| CP8 | Pulso breve en la temperatura del nodo (+8 °C, 1 muestra): **no** es falla | "
              f"{'no alarma (correcto)' if cp8_alarms == 0 else f'{cp8_alarms} alarma(s) (incorrecto)'} | - | - | "
-             f"{'SOSPECHA -> NORMAL en `cur_spi.current_ma`' if cp8_ok else '-'} |")
+             f"{'SOSPECHA -> NORMAL en `nodo_spi.temp_nodo_c`' if cp8_ok else '-'} |")
     L += ["", f"**Recall** = {fk['recall_pct']:.0f} %. **Falsas alarmas (CP1)** = {fk['FP']} en "
               f"{fk['horas_normales'] * 60:.1f} min de operación normal (FAR = {fk['FAR_h']:.1f}/h)", ""]
     for ts, kind, src, det in fk["falsas"]:
         L.append(f"- falsa alarma: `{src}`: {det}")
+    if args.repeticiones > 1:
+        L += ["", f"## Resumen por tipo de falla ({args.repeticiones} repeticiones)", "",
+              "| Caso | N | Detectadas | Latencia media ± desv. [s] | Latencia máx. [s] | RT medio [s] |",
+              "|---|---|---|---|---|---|"]
+        for cp, _, desc, *_ in CASES:
+            fs = [f for f in fk["fallas"] if f["detalle"].split()[0].split(".")[0] == cp]
+            lat = [f["latencia_s"] for f in fs if f["detectada"]]
+            rt = [f["RT_s"] for f in fs if f["RT_s"] == f["RT_s"]]
+            sd = statistics.stdev(lat) if len(lat) > 1 else 0.0
+            L.append(f"| {cp} {desc.split('(')[0].strip()} | {len(fs)} | {len(lat)} | "
+                     f"{statistics.mean(lat):.2f} ± {sd:.2f} | {max(lat):.2f} | "
+                     f"{statistics.mean(rt) if rt else float('nan'):.2f} |" if lat else
+                     f"| {cp} | {len(fs)} | 0 | - | - | - |")
     L += ["", f"## Métricas de adquisición (CP1, últimos {normal_s:.0f} s normales)", "",
           "| Sensor | Ts [ms] | N ok | N err | Throughput X [muestras/s] | PLR [%] | Período medio [ms] | Jitter J [ms] | J/Ts [%] | Disponibilidad A [%] |",
           "|---|---|---|---|---|---|---|---|---|---|"]
