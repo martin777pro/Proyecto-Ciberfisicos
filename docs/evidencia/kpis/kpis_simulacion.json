@@ -1,0 +1,257 @@
+{
+ "etiqueta": "simulacion",
+ "base": "campana_sim.db",
+ "duracion_min": 30.633324634999997,
+ "n_fallas": 36,
+ "recall_pct": 100.0,
+ "FP": 0,
+ "horas_normales": 0.2772139956665386,
+ "FAR_h": 0.0,
+ "tabla": [
+  {
+   "kpi": "KPI",
+   "meta": "Meta",
+   "medido": "Medido",
+   "metodo": "Método y N",
+   "cumple": "¿Cumple?"
+  },
+  {
+   "kpi": "K1 latencia F1",
+   "meta": "≤ 2 s",
+   "medido": "1.10 ± 0.23 s, máx. 1.50 s (desde la marca: 1.10 ± 0.23 s)",
+   "metodo": "pares inyección-alarma en `events`, N = 6",
+   "cumple": "sí"
+  },
+  {
+   "kpi": "K1 latencia F3",
+   "meta": "≤ 2 s",
+   "medido": "0.93 ± 0.08 s, máx. 1.00 s",
+   "metodo": "pares inyección-alarma en `events`, N = 6",
+   "cumple": "sí"
+  },
+  {
+   "kpi": "K1 latencia F3b",
+   "meta": "≤ 2 s",
+   "medido": "0.09 ± 0.01 s, máx. 0.10 s",
+   "metodo": "pares inyección-alarma en `events`, N = 6",
+   "cumple": "sí"
+  },
+  {
+   "kpi": "K1 latencia FDI",
+   "meta": "≤ 2 s",
+   "medido": "0.48 ± 0.06 s, máx. 0.58 s",
+   "metodo": "pares inyección-alarma en `events`, N = 6",
+   "cumple": "sí"
+  },
+  {
+   "kpi": "K1 latencia F4",
+   "meta": "≤ 30 s",
+   "medido": "10.00 ± 0.00 s, máx. 10.00 s",
+   "metodo": "pares inyección-alarma en `events`, N = 6",
+   "cumple": "sí"
+  },
+  {
+   "kpi": "K1 latencia F5",
+   "meta": "≤ 6 s",
+   "medido": "6.02 ± 0.03 s, máx. 6.05 s",
+   "metodo": "pares inyección-alarma en `events`, N = 6",
+   "cumple": "no"
+  },
+  {
+   "kpi": "K2 recall",
+   "meta": "≥ 90 %",
+   "medido": "100 %",
+   "metodo": "detectadas/inyectadas, N = 36",
+   "cumple": "sí"
+  },
+  {
+   "kpi": "K2 falsas alarmas",
+   "meta": "≤ 1 /h",
+   "medido": "0 en 0.28 h (0.00 /h)",
+   "metodo": "alarmas fuera de toda ventana de falla",
+   "cumple": "sí"
+  },
+  {
+   "kpi": "K3 jitter dht11",
+   "meta": "≤ 1 % de Ts",
+   "medido": "7.00 ms (0.35 %)",
+   "metodo": "desv. est. (N−1) del período, N = 297",
+   "cumple": "sí"
+  },
+  {
+   "kpi": "K3 jitter hcsr04",
+   "meta": "≤ 1 % de Ts",
+   "medido": "7.30 ms (7.30 %)",
+   "metodo": "desv. est. (N−1) del período, N = 5940",
+   "cumple": "no"
+  },
+  {
+   "kpi": "K3 jitter nodo_spi",
+   "meta": "≤ 1 % de Ts",
+   "medido": "7.26 ms (7.26 %)",
+   "metodo": "desv. est. (N−1) del período, N = 5940",
+   "cumple": "no"
+  },
+  {
+   "kpi": "K3 jitter pot_i2c",
+   "meta": "≤ 1 % de Ts",
+   "medido": "7.27 ms (7.27 %)",
+   "metodo": "desv. est. (N−1) del período, N = 5940",
+   "cumple": "no"
+  },
+  {
+   "kpi": "K4 PLR dht11",
+   "meta": "≤ 1 %",
+   "medido": "0.00 %",
+   "metodo": "(N_env − N_ok)/N_env, N_env = 297",
+   "cumple": "sí"
+  },
+  {
+   "kpi": "K4 PLR hcsr04",
+   "meta": "≤ 1 %",
+   "medido": "0.00 %",
+   "metodo": "(N_env − N_ok)/N_env, N_env = 5940",
+   "cumple": "sí"
+  },
+  {
+   "kpi": "K4 PLR nodo_spi",
+   "meta": "≤ 1 %",
+   "medido": "0.00 %",
+   "metodo": "(N_env − N_ok)/N_env, N_env = 5940",
+   "cumple": "sí"
+  },
+  {
+   "kpi": "K4 PLR pot_i2c",
+   "meta": "≤ 1 %",
+   "medido": "0.00 %",
+   "metodo": "(N_env − N_ok)/N_env, N_env = 5940",
+   "cumple": "sí"
+  },
+  {
+   "kpi": "K4 ventanas I2C (seq)",
+   "meta": "0 perdidas",
+   "medido": "0 perdidas, 0 repetidas",
+   "metodo": "contador del Arduino, N = 18381",
+   "cumple": "sí"
+  },
+  {
+   "kpi": "K7 disponibilidad",
+   "meta": "≥ 99 %",
+   "medido": "100.00 % (peor sensor)",
+   "metodo": "tiempo con datos frescos (< 3 Ts)",
+   "cumple": "sí"
+  }
+ ],
+ "latencias": {
+  "F1": [
+   1.1108466000296175,
+   1.5102250000927597,
+   0.9035626000259072,
+   1.1980854999274015,
+   0.8945451001636684,
+   1.0040447998326272
+  ],
+  "F3": [
+   0.9058602000586689,
+   0.8078773999586701,
+   0.9862482000607997,
+   0.9947891000192612,
+   0.9964617998339236,
+   0.8921189999673516
+  ],
+  "F4": [
+   10.002609499963,
+   9.999539199983701,
+   9.990354700013995,
+   9.997241099830717,
+   9.993141199927777,
+   9.99792919983156
+  ],
+  "F5": [
+   6.052707100054249,
+   5.997080200118944,
+   5.992358600022271,
+   6.050436599878594,
+   6.002205099910498,
+   5.997907399898395
+  ],
+  "F3b": [
+   0.09520570002496243,
+   0.07769230008125305,
+   0.08330009994097054,
+   0.09159119985997677,
+   0.09734140010550618,
+   0.08902990003116429
+  ],
+  "FDI": [
+   0.48236069991253316,
+   0.4826217999216169,
+   0.4824681000318378,
+   0.487486399943009,
+   0.5816488999407738,
+   0.3846611001063138
+  ]
+ },
+ "latencia_f1_efectiva": [
+  1.1016096000093967,
+  1.5017701000906527,
+  0.8986759998369962,
+  1.1980854999274015,
+  0.8879909000825137,
+  0.9984740000218153
+ ],
+ "n_por_falla": {
+  "F1": 6,
+  "F3": 6,
+  "F4": 6,
+  "F5": 6,
+  "F3b": 6,
+  "FDI": 6
+ },
+ "costo": "t_medio = 50.0 us por muestra; t_max = 8436.1 us; N = 56063",
+ "adquisicion": [
+  {
+   "sensor": "dht11",
+   "interfaz": "SIMULADO (GPIO4)",
+   "Ts_ms": 2000,
+   "Tmed_ms": 1999.9632337837838,
+   "J_ms": 7.001354025707843,
+   "J_pct": 0.35006770128539216,
+   "PLR": 0.0,
+   "A_pct": 100.0
+  },
+  {
+   "sensor": "hcsr04",
+   "interfaz": "SIMULADO (GPIO23/24)",
+   "Ts_ms": 100,
+   "Tmed_ms": 99.99825130493349,
+   "J_ms": 7.297399638909681,
+   "J_pct": 7.29739963890968,
+   "PLR": 0.0,
+   "A_pct": 100.0
+  },
+  {
+   "sensor": "nodo_spi",
+   "interfaz": "SIMULADO (SPI CE0)",
+   "Ts_ms": 100,
+   "Tmed_ms": 99.9982724027614,
+   "J_ms": 7.264023773723376,
+   "J_pct": 7.264023773723376,
+   "PLR": 0.0,
+   "A_pct": 100.0
+  },
+  {
+   "sensor": "pot_i2c",
+   "interfaz": "SIMULADO (I2C 0x08)",
+   "Ts_ms": 100,
+   "Tmed_ms": 99.99804428354942,
+   "J_ms": 7.2749437952002936,
+   "J_pct": 7.2749437952002936,
+   "PLR": 0.0,
+   "A_pct": 100.0
+  }
+ ],
+ "ventana_normal_min": 9.899600356665905,
+ "mttr_s": [],
+ "k5": []
+}

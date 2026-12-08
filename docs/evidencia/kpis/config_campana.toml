@@ -1,0 +1,58 @@
+# Configuración del programa en la Raspberry Pi
+
+[database]
+path = "data/cps.db"
+
+[dht11]
+enabled  = true
+period_s = 2.0
+
+[hcsr04]
+enabled  = true
+period_s = 0.1
+trig     = 23
+echo     = 24
+max_distance_m = 3.0
+
+# perilla B10K: 270° de recorrido en 16368 cuentas (x16)
+[pot_i2c]
+enabled  = true
+period_s = 0.1
+bus      = 1
+deg_per_count = 0.016496
+offset_deg    = 0.0
+
+# temp_offset_c se ajusta comparando con el DHT11 con todo en reposo
+[nodo_spi]
+enabled  = true
+period_s = 0.1
+bus      = 0
+device   = 0
+speed_hz = 100000
+temp_offset_c = -38.4
+
+# modo = "auto":   la Pi barre la referencia (centro +- amplitud cada half_period_s). Para la campaña y la FAR.
+# modo = "manual": el servo sigue a la perilla en el mismo rango (centro +- amplitud). Para la demostración.
+# El rango sale de edge/tools/geometria.py: donde la paleta queda de frente al HC-SR04 y devuelve eco.
+# En simulación el barrido lo hace la planta simulada.
+[servo]
+modo       = "auto"
+center_deg = 98
+amp_deg    = 30
+half_period_s = 4.0
+
+# Modelo de la planta; los valores salen de los ensayos E1, E3a, E3b y E4 (edge/ident/).
+# Ángulo real del servo en régimen: theta = a_ref*theta_ref + b_ref (E1, con transportador).
+# D_cm y h_cm: geometría HC-SR04 - paleta (E3b). r1 se evalúa cuando pasaron settle_s desde la última orden.
+# tau_s y w_max_dps son de la hoja de datos del SG90 (sin sensor del eje no se pueden identificar).
+[modelo]
+D_cm       = 11.79
+h_cm       = -4.93
+tabla_ref  = [60, 64, 68, 72, 76, 80, 84, 88, 92, 96, 100, 104, 108, 112, 116, 120, 124, 128, 132]
+tabla_d    = [13.89, 12.54, 13.37, 12.17, 12.53, 14.25, 15.29, 12.37, 10.94, 11.13, 13.00, 13.10, 10.25, 9.54, 9.61, 7.84, 8.57, 7.64, 5.85]
+a_ref      = 1.0
+b_ref      = 0.0
+tau_s      = 0.08
+w_max_dps  = 600.0
+tau_T_s    = 15.0
+settle_s   = 0.6
