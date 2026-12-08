@@ -1,0 +1,8 @@
+# finales de línea LF: los scripts se ejecutan en la Raspberry Pi
+*.sh      text eol=lf
+*.py      text eol=lf
+*.service text eol=lf
+*.toml    text eol=lf
+*.html    text eol=lf
+*.ino     text eol=lf
+*.md      text eol=lf

@@ -7,15 +7,46 @@ path = "data/cps.db"
 enabled  = true
 period_s = 2.0
 
-# Sensores que por ahora solo están en simulación (se montan en la Entrega 2)
 [hcsr04]
 enabled  = true
 period_s = 0.1
+trig     = 23
+echo     = 24
+max_distance_m = 3.0
 
+# perilla B10K: 270° de recorrido en 16368 cuentas (x16)
 [pot_i2c]
 enabled  = true
 period_s = 0.1
+bus      = 1
+deg_per_count = 0.016496
+offset_deg    = 0.0
 
-[cur_spi]
+# temp_offset_c se ajusta comparando con el DHT11 con todo en reposo
+[nodo_spi]
 enabled  = true
 period_s = 0.1
+bus      = 0
+device   = 0
+speed_hz = 100000
+temp_offset_c = -38.4
+
+# auto: barrido centro +- amplitud (campaña); manual: el servo sigue a la perilla (demo)
+[servo]
+modo       = "auto"
+center_deg = 98
+amp_deg    = 30
+half_period_s = 4.0
+
+# Valores de los ensayos E1, E3 y E4; tau_s y w_max_dps son de la hoja de datos del SG90
+[modelo]
+D_cm       = 12.81
+h_cm       = -4.99
+tabla_ref  = [60, 64, 68, 72, 76, 80, 84, 88, 92, 96, 100, 104, 108, 112, 116, 120, 124, 128, 132]
+tabla_d    = [14.84, 14.67, 13.67, 13.67, 13.43, 13.77, 13.84, 12.47, 13.11, 14.77, 14.36, 11.87, 11.16, 10.91, 10.42, 9.06, 9.00, 7.99, 7.40]
+a_ref      = 0.9957
+b_ref      = 0.367
+tau_s      = 0.08
+w_max_dps  = 600.0
+tau_T_s    = 154
+settle_s   = 0.6

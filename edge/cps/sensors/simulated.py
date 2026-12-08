@@ -1,4 +1,5 @@
-# Planta y sensores simulados; fallas: bloqueo, desacople, obstruccion, calor, desconexion, desalineacion
+# Planta y sensores simulados; fallas: bloqueo, obstruccion, calor, desconexion, desalineacion, fdi
+# El servo barre solo y la perilla queda quieta
 from __future__ import annotations
 
 import math
@@ -22,14 +23,12 @@ class SimPlant:
         self.t_last = time.monotonic()
         self.t0 = self.t_last
         self.faults: dict[str, float] = {}
-        self.frozen_pot: float | None = None
+        self.knob = 135.0
         self.pulse_samples = 0
 
     def inject(self, fault: str) -> None:
         with self._lock:
             self.faults[fault] = time.monotonic()
-            if fault == "desacople":
-                self.frozen_pot = self.theta
 
     def clear(self, fault: str | None = None) -> None:
         with self._lock:
@@ -37,8 +36,6 @@ class SimPlant:
                 self.faults.clear()
             else:
                 self.faults.pop(fault, None)
-            if "desacople" not in self.faults:
-                self.frozen_pot = None
 
     def active(self, fault: str) -> bool:
         return fault in self.faults
@@ -52,11 +49,13 @@ class SimPlant:
             now = time.monotonic()
             dt, self.t_last = now - self.t_last, now
             ref = self.theta_ref(now - self.t0)
-            w = max(-self.W_MAX, min(self.W_MAX, (ref - self.theta) / self.TAU))
+            # solución exacta de primer orden (Euler se pasa de largo si dt > tau)
+            delta = (ref - self.theta) * (1 - math.exp(-dt / self.TAU))
+            delta = max(-self.W_MAX * dt, min(self.W_MAX * dt, delta))
             if "bloqueo" in self.faults:
-                w = 0.0
-            self.theta += w * dt
-            self.omega = w
+                delta = 0.0
+            self.theta += delta
+            self.omega = delta / dt if dt > 0 else 0.0
 
     def snapshot(self) -> tuple[float, float, float]:
         self.step()
@@ -87,7 +86,10 @@ class SimHCSR04(Sensor):
 
     def read(self):
         theta, _, _ = PLANT.snapshot()
-        if PLANT.active("obstruccion"):
+        if PLANT.active("fdi"):
+            # ataque: se reemplaza la distancia por un valor plausible fijo (el promedio del barrido)
+            d = SimPlant.D_CM + random.gauss(0, 0.3)
+        elif PLANT.active("obstruccion"):
             d = 8.0 + random.gauss(0, 0.3)
         elif PLANT.active("desalineacion"):
             d = 250.0 + random.gauss(0, 1.0)
@@ -97,28 +99,26 @@ class SimHCSR04(Sensor):
 
 
 class SimPot(Sensor):
-    sensor_id, interface, unit, description = "pot_i2c", "SIMULADO (I2C 0x08)", "deg", "Ángulo del eje"
+    sensor_id, interface, unit, description = "pot_i2c", "SIMULADO (I2C 0x08)", "deg", "Perilla y orden al servo"
 
     def read(self):
-        theta, _, ref = PLANT.snapshot()
-        if PLANT.frozen_pot is not None:
-            theta = PLANT.frozen_pot
-        raw = round((theta + random.gauss(0, 0.2)) / 270.0 * 16368)
+        _, _, ref = PLANT.snapshot()
+        raw = round((PLANT.knob + random.gauss(0, 0.2)) / 270.0 * 16368)
         self._seq = (getattr(self, "_seq", 0) + 1) % 256
         return {"theta_deg": raw * 270.0 / 16368, "theta_ref_deg": float(round(ref)), "pot_raw": float(raw),
                 "win_seq": float(self._seq)}
 
 
-class SimCurrent(Sensor):
-    sensor_id, interface, unit, description = "cur_spi", "SIMULADO (SPI CE0)", "mA", "Corriente del servo"
+class SimNode(Sensor):
+    sensor_id, interface, unit, description = "nodo_spi", "SIMULADO (SPI CE0)", "degC, deg/s",         "Temperatura del nodo y velocidad máxima de la perilla"
 
     def read(self):
-        _, w, ref = PLANT.snapshot()
-        # bloqueado: consume corriente mientras la referencia esté lejos del eje
-        stall = 550.0 if PLANT.active("bloqueo") and abs(ref - PLANT.theta) > 2 else 0.0
+        temp = 31.0 + random.gauss(0, 0.4)
+        # perturbación breve de una muestra (ruido eléctrico): no es falla y no debe alarmar
         if PLANT.pulse_samples > 0:
             PLANT.pulse_samples -= 1
-            stall = 110.0
-        i = max(0.0, 8.0 + 0.4 * abs(w) / 10 + stall + random.gauss(0, 3.0))
-        peak = i + abs(random.gauss(0, 15.0)) + 0.02 * abs(w)
-        return {"current_ma": i, "current_peak_ma": peak, "cur_raw": i / 1000.0 / 5.0 * 16368}
+            temp += 8.0
+        temp = round(temp)
+        # la perilla está quieta: solo el ruido del ADC
+        return {"temp_nodo_c": float(temp), "omega_max_dps": abs(random.gauss(0, 15.0)),
+                "temp_raw": (temp - 25.0 + 314.0) * 1024 / 1100 * 16}
