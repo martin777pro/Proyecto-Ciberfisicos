@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>H3 - Monitoreo en el borde</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #f4f5f7; color: #1d2330; }
+  header { background: #1d2330; color: #fff; padding: 10px 18px; display: flex; justify-content: space-between; align-items: center; }
+  header h1 { font-size: 18px; margin: 0; }
+  #conn { font-size: 13px; }
+  main { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; padding: 12px; }
+  .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .card { background: #fff; border-radius: 6px; padding: 8px 10px; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .card h2 { font-size: 14px; margin: 0 0 4px; }
+  canvas { width: 100%; height: 220px; display: block; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  td, th { padding: 3px 4px; border-bottom: 1px solid #eee; text-align: left; }
+  .st { font-weight: 600; padding: 2px 6px; border-radius: 4px; font-size: 12px; }
+  .NORMAL { background: #d6f5dd; color: #145c27; }
+  .SOSPECHA { background: #fff2b3; color: #6b5200; }
+  .ALARMA { background: #ffd2d2; color: #8a0000; }
+  .SIN_DATOS { background: #d4e4ff; color: #0b3c8a; }
+  .CALIBRANDO { background: #e6e6e6; color: #444; }
+  #events td { font-size: 12px; }
+  .alarm td, .no_data td { color: #8a0000; }
+  .alarm_cleared td, .recovered td { color: #145c27; }
+  .fault_injected td, .fault_cleared td { color: #6b5200; font-style: italic; }
+  #lat { font-size: 13px; }
+  #banner { display: none; background: #8a0000; color: #fff; padding: 8px 18px; font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <h1>H3 · Monitoreo multi-sensor con detección de anomalías en el borde</h1>
+  <span id="conn">conectando...</span>
+</header>
+<div id="banner"></div>
+<main>
+  <div class="charts">
+    <div class="card"><h2>Orden al servo</h2><canvas id="c_ang"></canvas></div>
+    <div class="card"><h2>Distancia a la paleta (HC-SR04)</h2><canvas id="c_dist"></canvas></div>
+    <div class="card"><h2>Residuos del modelo</h2><canvas id="c_res"></canvas></div>
+    <div class="card"><h2>Temperaturas</h2><canvas id="c_temp"></canvas></div>
+  </div>
+  <div>
+    <div class="card"><h2>Estado del detector por canal</h2>
+      <table id="states"><thead><tr><th>Canal</th><th>Estado</th><th>Último valor</th></tr></thead><tbody></tbody></table>
+    </div>
+    <div class="card" style="margin-top:12px"><h2>Latencia muestra → navegador (K5)</h2><div id="lat">midiendo...</div></div>
+    <div class="card" style="margin-top:12px"><h2>Eventos</h2>
+      <table id="events"><tbody></tbody></table>
+    </div>
+  </div>
+</main>
+<script>
+const token = new URLSearchParams(location.search).get("token") || "";
+const WINDOW_S = 60;
+const series = {};          // nombre -> [[t_ms, valor], ...]
+let offset = 0;             // reloj del servidor - reloj del navegador [ms]
+// una variable por sensor, para no contar dos veces la misma muestra
+const K5_VARS = new Set(["dht11.temp_c", "hcsr04.dist_cm", "pot_i2c.theta_deg", "nodo_spi.temp_nodo_c"]);
+const lat = [];             // latencias medidas [ms]
+let lastStateT = 0;
+
+function push(name, t, v) {
+  (series[name] = series[name] || []).push([t, v]);
+}
+
+function trim() {
+  const lim = Date.now() + offset - WINDOW_S * 1000;
+  for (const k in series) {
+    const s = series[k];
+    let i = 0;
+    while (i < s.length && s[i][0] < lim) i++;
+    if (i) s.splice(0, i);
+  }
+}
+
+// x = segundos relativos a ahora; lo que pasa de max se dibuja en el borde
+function draw(id, lines, ylabel, max = Infinity) {
+  const cv = document.getElementById(id);
+  const dpr = window.devicePixelRatio || 1;
+  const W = cv.clientWidth, H = cv.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext("2d");
+  g.scale(dpr, dpr);
+  g.clearRect(0, 0, W, H);
+  const L = 52, R = 10, T = 22, B = 30;
+  const now = Date.now() + offset;
+  let lo = Infinity, hi = -Infinity;
+  for (const ln of lines) for (const [, v] of (series[ln.key] || [])) { lo = Math.min(lo, v, max); hi = Math.max(hi, Math.min(v, max)); }
+  if (!isFinite(lo)) { lo = 0; hi = 1; }
+  if (hi - lo < 1e-6) { lo -= 1; hi += 1; }
+  const pad = (hi - lo) * 0.1; lo -= pad; hi += pad;
+  const X = t => L + (W - L - R) * (1 + (t - now) / (WINDOW_S * 1000));
+  const Y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  g.strokeStyle = "#ccc"; g.fillStyle = "#333"; g.font = "11px system-ui"; g.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const v = lo + (hi - lo) * i / 4, y = Y(v);
+    g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke();
+    g.textAlign = "right"; g.fillText(v.toFixed(1), L - 4, y + 4);
+  }
+  for (let s = -WINDOW_S; s <= 0; s += 10) {
+    const x = X(now + s * 1000);
+    g.textAlign = "center"; g.fillText(String(s), x, H - B + 14);
+  }
+  g.fillText("tiempo [s]", (L + W - R) / 2, H - 4);
+  g.save(); g.translate(12, (T + H - B) / 2); g.rotate(-Math.PI / 2); g.fillText(ylabel, 0, 0); g.restore();
+  g.strokeStyle = "#333"; g.beginPath(); g.moveTo(L, T); g.lineTo(L, H - B); g.lineTo(W - R, H - B); g.stroke();
+  let lx = L + 6;
+  for (const ln of lines) {
+    const s = series[ln.key] || [];
+    g.strokeStyle = ln.color; g.lineWidth = 1.6; g.beginPath();
+    s.forEach(([t, v], i) => { const x = X(t), y = Y(Math.min(v, hi)); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+    g.stroke();
+    g.fillStyle = ln.color; g.fillRect(lx, 6, 14, 3);
+    g.fillStyle = "#333"; g.textAlign = "left"; g.fillText(ln.label, lx + 18, 11);
+    lx += g.measureText(ln.label).width + 34;
+  }
+}
+
+function render() {
+  trim();
+  draw("c_ang", [{key: "pot_i2c.theta_ref_deg", label: "θ ordenado", color: "#1f6feb"}], "ángulo [°]");
+  draw("c_dist", [{key: "hcsr04.dist_cm", label: "d medida", color: "#c2410c"}], "distancia [cm]", 40);
+  draw("c_res", [{key: "r1_cm", label: "r1 = d − ĝ(θ ordenado)", color: "#9333ea"}], "residuo [cm]");
+  draw("c_temp", [{key: "dht11.temp_c", label: "T ambiente (DHT11)", color: "#dc2626"},
+                  {key: "nodo_spi.temp_nodo_c", label: "T nodo (ATmega)", color: "#7c3aed"}], "temperatura [°C]");
+}
+
+const NAMES = {"dht11.temp_c": "Temperatura DHT11 [°C]", "dht11.hum_pct": "Humedad DHT11 [%]",
+  "hcsr04.dist_cm": "Distancia HC-SR04 [cm]", "pot_i2c.theta_deg": "Perilla I2C [°]",
+  "nodo_spi.temp_nodo_c": "T nodo SPI [°C]", "nodo_spi.omega_max_dps": "Giro de la perilla SPI [°/s]",
+  "r1_cm": "Residuo r1 distancia-orden [cm]"};
+
+function showStates(states) {
+  const tb = document.querySelector("#states tbody");
+  tb.innerHTML = "";
+  let newest = 0;
+  for (const [ch, st, v, ts] of states) {
+    newest = Math.max(newest, Date.parse(ts));
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${NAMES[ch] || ch}</td><td><span class="st ${st}">${st}</span></td>` +
+                   `<td>${v === null ? "-" : v.toFixed(2)}</td>`;
+    tb.appendChild(tr);
+  }
+  const ban = document.getElementById("banner");
+  const stale = states.length && (Date.now() + offset - newest > 5000);
+  ban.style.display = stale ? "block" : "none";
+  ban.textContent = stale ? "El detector no actualiza su estado hace más de 5 s (¿acquire.py detenido?)" : "";
+  return newest;
+}
+
+function addEvents(evs) {
+  const tb = document.querySelector("#events tbody");
+  for (const [ts, kind, src, det] of evs) {
+    if (kind === "metric" || kind === "note") continue;
+    const tr = document.createElement("tr");
+    tr.className = kind;
+    tr.innerHTML = `<td>${new Date(ts).toLocaleTimeString()}</td><td>${kind}</td><td>${det}</td>`;
+    tb.prepend(tr);
+  }
+  while (tb.rows.length > 15) tb.deleteRow(tb.rows.length - 1);
+}
+
+function pct(a, p) { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; }
+
+// desfase de reloj con el algoritmo de Cristian: se queda con la medición de menor ida y vuelta
+async function syncClock() {
+  let best = null;
+  for (let i = 0; i < 8; i++) {
+    const t0 = Date.now();
+    const r = await fetch(`/time?token=${encodeURIComponent(token)}`, {cache: "no-store"});
+    const t1 = Date.now();
+    const {t} = await r.json();
+    if (!best || t1 - t0 < best.rtt) best = {rtt: t1 - t0, off: t - (t0 + t1) / 2};
+  }
+  offset = best.off;
+  return best;
+}
+
+async function reportLatency() {
+  if (lat.length < 10) return;
+  const d = {p50: pct(lat, 0.5), p95: pct(lat, 0.95), max: Math.max(...lat), n: lat.length, offset: offset};
+  await fetch(`/lat?token=${encodeURIComponent(token)}`, {method: "POST", body: JSON.stringify(d)});
+  lat.length = 0;
+}
+
+async function start() {
+  const c = await syncClock();
+  const es = new EventSource(`/stream?token=${encodeURIComponent(token)}`);
+  es.onopen = () => {
+    document.getElementById("conn").textContent = `conectado · RTT ${c.rtt} ms`;
+    syncClock();              // por si la Pi se reinició y le cambió la hora
+  };
+  es.onerror = () => document.getElementById("conn").textContent = "desconectado, reintentando...";
+  es.onmessage = (m) => {
+    const d = JSON.parse(m.data);
+    const now = Date.now() + offset;
+    for (const [ts, key, v] of d.readings) {
+      const t = Date.parse(ts);
+      push(key, t, v);
+      if (!d.first && K5_VARS.has(key)) lat.push(now - t);
+    }
+    const tState = showStates(d.states);
+    if (tState > lastStateT) {
+      lastStateT = tState;
+      for (const [ch, , v] of d.states) if (ch === "r1_cm" && v !== null) push(ch, tState, v);
+    }
+    addEvents(d.events);
+    if (lat.length) {
+      document.getElementById("lat").textContent =
+        `p50 = ${pct(lat, 0.5).toFixed(0)} ms · p95 = ${pct(lat, 0.95).toFixed(0)} ms · N = ${lat.length} (meta ≤ 1000 ms)`;
+    }
+    render();
+  };
+  setInterval(reportLatency, 30000);
+  setInterval(syncClock, 300000);
+}
+window.addEventListener("resize", render);
+start();
+</script>
+</body>
+</html>
