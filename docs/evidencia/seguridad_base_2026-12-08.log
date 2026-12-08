@@ -1,0 +1,8 @@
+2026-12-08T03:04:36Z
+== Usuario 'nobody' intenta borrar las alarmas de /home/h3/proyecto-h3/data/cps.db
+bloqueado: OperationalError: unable to open database file
+total 1277236
+drwx------ 3 h3 h3      4096 Dec  7 18:12 .
+drwxrwxr-x 8 h3 h3      4096 Dec  8 00:04 ..
+-rw------- 1 h3 h3  59904000 Dec  6 21:42 campana.db
+-rw------- 1 h3 h3     32768 Dec  7 12:42 campana.db-shm

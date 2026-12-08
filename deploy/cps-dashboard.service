@@ -1,0 +1,16 @@
+# Dashboard de solo lectura con token (el token lo crea edge/tools/seguridad/endurecer.sh)
+[Unit]
+Description=H3 dashboard en tiempo real
+After=cps-acquire.service
+StartLimitIntervalSec=0
+
+[Service]
+User=h3
+WorkingDirectory=/home/h3/proyecto-h3
+EnvironmentFile=/home/h3/.config/cps/token
+ExecStart=/usr/bin/python3 -u edge/dashboard.py --port 8080
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,15 @@
+Prueba de seguridad 'despues' contra 192.168.137.11 desde otro equipo de la red, 2026-12-07T19:12:42Z
+
+== 1) SSH con usuario 'h3' y la contraseña por defecto
+h3@192.168.137.11: Permission denied (publickey).
+código de salida de ssh: 255  (esperado después de endurecer: 'Permission denied (publickey)')
+
+== 2) Dashboard
+GET http://192.168.137.11:8080/ -> HTTP 401  (esperado: 401)
+GET http://192.168.137.11:8080/?token=adivinado123 -> HTTP 401  (esperado: 401)
+GET http://192.168.137.11:8080/stream -> HTTP 401  (esperado: 401)
+
+== 3) Puerto no autorizado (5000)
+puerto 5000: sin respuesta (filtrado por el firewall)
+
+fin

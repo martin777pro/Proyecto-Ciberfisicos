@@ -1,0 +1,15 @@
+Prueba de seguridad 'antes' contra 192.168.137.11 desde otro equipo de la red, 2026-12-07T18:49:17Z
+
+== 1) SSH con usuario 'h3' y la contraseña por defecto
+ACCESO CONCEDIDO: h3@H3
+código de salida de ssh: 0  (esperado después de endurecer: 'Permission denied (publickey)')
+
+== 2) Dashboard
+GET http://192.168.137.11:8080/ -> HTTP 401  (esperado: 401)
+GET http://192.168.137.11:8080/?token=adivinado123 -> HTTP 401  (esperado: 401)
+GET http://192.168.137.11:8080/stream -> HTTP 401  (esperado: 401)
+
+== 3) Puerto no autorizado (5000)
+puerto 5000: conexión rechazada (llega a la Pi, no hay firewall)
+
+fin
