@@ -1,0 +1,16 @@
+{
+  "ensayo": "E3a",
+  "archivo": "e3a_2026-12-07_115250.csv",
+  "ganancia": 0.9084247236300296,
+  "offset_cm": 0.2267732531069633,
+  "sigma_media_cm": 0.32046261607723003,
+  "rmse_sin_corregir_cm": 1.70413243323399,
+  "rmse_validacion_cm": 0.31193755654209915,
+  "error_rel_max_sin_corregir_pct": 9.061666666666664,
+  "error_rel_max_validacion_pct": 2.543710510725333,
+  "rango_cm": [
+    10.0,
+    30.0
+  ],
+  "error_rel_max_todo_pct": 19.0325
+}

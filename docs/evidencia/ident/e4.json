@@ -1,0 +1,12 @@
+{
+  "ensayo": "E4",
+  "archivo": "e4_2026-12-07_120725.csv",
+  "tau_T_s": 153.7921446100176,
+  "t_ambiente_c": 21.8,
+  "rmse_ajuste_c": 0.8201046226693538,
+  "rmse_validacion_c": [
+    2.465561740599381
+  ],
+  "tau_validacion_s": 204.33117661101065,
+  "n_escalones": 1
+}
